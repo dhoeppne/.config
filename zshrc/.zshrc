@@ -152,7 +152,7 @@ source <(fzf --zsh)
 
 # source everything we don't want to commit
 # # ie credentials and work stuff
-for file in ~/.ignore_*; do
+for file in $HOME/.config/.ignore_*; do
     source "$file"
 done
 
@@ -187,7 +187,6 @@ check_nvm
 
 export GOPATH=$(go env GOPATH)
 export PATH=$PATH:$(go env GOPATH)/bin
-export GHE_TOKEN="REDACTED_GITHUB_PAT" # for homebrew
 
 alias c=code
 
