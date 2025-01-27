@@ -28,7 +28,7 @@ layout {
       focus true
       cwd "/Users/david.hoeppner/code/space-flavor"
       command "yarn"
-      args "run:local" "-h" "--hot" "--cache"
+      args "run:local" "-a" "-hcw" "-hps" "-h" "--hot" "--cache"
     }
     pane split_direction="horizontal"{
       pane {
