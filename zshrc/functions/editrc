@@ -1,5 +1,7 @@
-#!/bin/bash
-
 function editrc() {
-  c ~/.config
+  if ! command -v cursor &> /dev/null; then
+    gram ~/.config
+  else
+    c ~/.config
+  fi
 }
