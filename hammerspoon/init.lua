@@ -14,6 +14,8 @@ end):start()
 
 hs.notify.show("Hammerspoon", "", "Config loaded")
 
--- Load work-only modules (IGNORE_ prefix is not committed to the config repo)
--- pcall(require, "IGNORE_slack")
-pcall(require, "IGNORE_work")
+-- Load work-only modules from the work repo (~/.config/work, work machines only).
+-- pcall: on a personal machine the modules are missing and require fails quietly.
+package.path = os.getenv("HOME") .. "/.config/work/hammerspoon/?.lua;" .. package.path
+-- pcall(require, "slack")
+pcall(require, "work")

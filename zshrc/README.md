@@ -34,9 +34,11 @@ so it won't show up in that zprof report).
 1. **`git_aliases`** — Git command aliases (currently `g=git`), sourced eagerly.
 1. **`functions/`** — custom functions (`note`, `editrc`, `c`, `lsf`, `cbn`,
    `compare2main`, `newz`), autoloaded eagerly so they're available immediately.
-1. **`IGNORE_functions/`** — work-specific functions, autoloaded the same way if present.
-1. **`.IGNORE_*`** — uncommitted local/work files (credentials, work aliases). Sourced in
-   the deferred phase. Git-ignored; never committed.
+1. **`~/.config/work/zshrc/functions/`** — work functions from the separate work repo,
+   autoloaded the same way if present.
+1. **`~/.config/work/secrets.zsh`, `~/.config/work/zshrc/*.zsh`, then `.IGNORE_*`** — work
+   secrets and aliases (work machines only), then uncommitted machine-local files. Sourced
+   in the deferred phase. Each file is skipped when it does not exist.
 
 ## What the `.zshrc` sets up
 
@@ -53,12 +55,12 @@ so it won't show up in that zprof report).
 
 #### Aliases
 * General: `z=zellij`, `p=pnpm`, `pin='pnpm install'`, `nvm=fnm`, `ls`/`la`/`ll`/`lr`/`lra`
-  → [eza](https://github.com/eza-community/eza), `grep --color`, `ghpc='gh pr checkout -f'`,
-  `ai='agentctl tui dev-mac'`.
+  → [eza](https://github.com/eza-community/eza), `grep --color`, `ghpc='gh pr checkout -f'`.
+  Work aliases live in the work repo.
 * Git: sourced from `git_aliases`.
 
 #### Functions
-* Custom functions from `functions/` and `IGNORE_functions/` are added to `fpath` and
+* Custom functions from `functions/` and `~/.config/work/zshrc/functions/` are added to `fpath` and
   autoloaded eagerly (fork-free glob — no subshells).
 
 #### Lazy / deferred loading
@@ -83,7 +85,8 @@ so it won't show up in that zprof report).
    `brew install starship eza bat fzf fnm zoxide zellij` (zellij self-installs on first
    run if missing). Zim and its modules install themselves on first launch.
 1. **Symlink**: `ln -s ~/.config/zshrc/.zshrc ~/.zshrc`
-1. **Local/work config**: add `.IGNORE_*` files for anything sensitive, e.g.
-   `.IGNORE_credentials`, `.IGNORE_work_zshrc`, and work functions under `IGNORE_functions/`.
+1. **Work config** (work machines only): clone the work repo to `~/.config/work`.
+1. **Machine-local config**: add `.IGNORE_*` files for anything sensitive that belongs to
+   one machine only, e.g. `.IGNORE_credentials`.
 
 Reload the shell after changes with `newz` (re-execs zsh).

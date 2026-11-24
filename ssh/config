@@ -1,0 +1,8 @@
+# ~/.ssh/config -> ~/.config/ssh/config (symlink made by install.sh)
+#
+# Work-only hosts live in the work repo. ssh skips an Include whose file does
+# not exist, so personal machines need nothing here.
+Include ~/.config/work/ssh/config
+
+Host *
+  UseKeychain yes

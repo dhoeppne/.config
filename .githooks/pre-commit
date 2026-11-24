@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Block commits that contain secrets. Bypass for a false positive: git commit --no-verify
+set -euo pipefail
+if ! command -v gitleaks >/dev/null 2>&1; then
+    echo "pre-commit: gitleaks not installed (brew install gitleaks). Commit blocked." >&2
+    exit 1
+fi
+exec gitleaks git --staged --redact --no-banner .

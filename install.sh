@@ -84,21 +84,46 @@ else
     skip "~/.gitconfig already clean"
 fi
 
-# Work-only git overrides (email, GHE tokens, etc.) live in an uncommitted
-# file that the committed config pulls in via [include]. Scaffold a template
-# so `git commit` works out of the box; user fills in real values.
-work_config="${CONFIG_DIR}/git/IGNORE_work_config"
-if [[ ! -f "${work_config}" ]]; then
-    log "scaffolding ${work_config} (fill in your work email)"
-    cat >"${work_config}" <<'EOF'
-# Work-only git config. Gitignored via `*IGNORE*` in ~/.config/.gitignore.
-# Safe for work email, company credential helpers, GHE settings, etc.
+# Machine-local git overrides (e.g. the personal email) live in an uncommitted
+# file that the committed config pulls in via [include]. Work overrides come
+# from ~/.config/work/git/config instead. Older machines named the local file
+# IGNORE_work_config: rename it. Otherwise scaffold a template so
+# `git commit` works out of the box; the user fills in real values.
+local_config="${CONFIG_DIR}/git/IGNORE_local_config"
+old_config="${CONFIG_DIR}/git/IGNORE_work_config"
+if [[ -f "${local_config}" ]]; then
+    skip "${local_config} already present"
+elif [[ -f "${old_config}" && ! -L "${old_config}" ]]; then
+    log "renaming ${old_config} -> ${local_config}"
+    mv "${old_config}" "${local_config}"
+elif [[ ! -d "${CONFIG_DIR}/work" ]]; then
+    log "scaffolding ${local_config} (fill in your email)"
+    cat >"${local_config}" <<'EOF'
+# Machine-local git config. Gitignored via `*IGNORE*` in ~/.config/.gitignore.
 [user]
 	email = YOUR.EMAIL@example.com
 EOF
 else
-    skip "${work_config} already present"
+    skip "work repo present: email comes from ~/.config/work/git/config"
 fi
+
+# ---------------------------------------------------------------------------
+# 4b. Symlinks for config that lives outside ~/.config
+# ---------------------------------------------------------------------------
+mkdir -p "${HOME}/.ssh" "${HOME}/.claude/skills"
+chmod 700 "${HOME}/.ssh"
+ensure_symlink "${CONFIG_DIR}/ssh/config"       "${HOME}/.ssh/config"
+ensure_symlink "${CONFIG_DIR}/claude/CLAUDE.md" "${HOME}/.claude/CLAUDE.md"
+ensure_symlink "${CONFIG_DIR}/claude/rules"     "${HOME}/.claude/rules"
+ensure_symlink "${CONFIG_DIR}/claude/hooks"     "${HOME}/.claude/hooks"
+for skill in "${CONFIG_DIR}"/claude/skills/*/; do
+    skill="${skill%/}"
+    ensure_symlink "${skill}" "${HOME}/.claude/skills/$(basename "${skill}")"
+done
+
+# gitleaks pre-commit hook for this repo
+git -C "${CONFIG_DIR}" config core.hooksPath .githooks
+skip "git hooksPath set to .githooks"
 
 # ---------------------------------------------------------------------------
 # 5. Bun
@@ -136,6 +161,16 @@ if [[ ! -e "${ZIM_HOME}/zimfw.zsh" ]]; then
         https://github.com/zimfw/zimfw/releases/latest/download/zimfw.zsh
 else
     skip "zimfw already installed"
+fi
+
+# ---------------------------------------------------------------------------
+# 8. Work overlay (work machines only: ~/.config/work is a separate repo)
+# ---------------------------------------------------------------------------
+if [[ -f "${CONFIG_DIR}/work/install.sh" ]]; then
+    log "running work install"
+    bash "${CONFIG_DIR}/work/install.sh"
+else
+    skip "no ~/.config/work: personal machine"
 fi
 
 log "bootstrap complete. restart your shell."

@@ -27,3 +27,12 @@ workday-sandbox
 prq/config.toml
 uv/
 wds
+
+# Work overlay: a separate private repo on GHE, cloned here on work machines only.
+/work/
+# Work tool state (written by the tools at these fixed paths)
+kungfu/
+cagent/
+# Work zellij layouts, symlinked in from work/zellij/layouts/
+zellij/layouts/home.kdl
+zellij/layouts/sling.kdl

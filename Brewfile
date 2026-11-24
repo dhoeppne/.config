@@ -60,7 +60,6 @@ vscode "jordaneckowitz.indexify"
 vscode "katjanakosic.vscode-json5"
 vscode "kdl-org.kdl"
 vscode "leizongmin.node-module-intellisense"
-vscode "maarti.jenkins-doc"
 vscode "mathiasfrohlich.kotlin"
 vscode "mechatroner.rainbow-csv"
 vscode "mellowmarshmallow.groovy"
@@ -84,7 +83,9 @@ vscode "vadimcn.vscode-lldb"
 vscode "wayou.vscode-todo-highlight"
 vscode "wix.vscode-import-cost"
 vscode "zignd.html-css-class-completion"
-go "github.com/snyk-tech-services/jira-tickets-for-new-vulns"
 cargo "fd-find"
 cargo "rct"
 cargo "ripgrep"
+# Work-only packages from the work repo (work machines only).
+work_brewfile = File.expand_path("~/.config/work/Brewfile")
+instance_eval(File.read(work_brewfile), work_brewfile) if File.exist?(work_brewfile)

@@ -1,20 +1,16 @@
 function lsf() {
-    echo -e "\e[31mUniversal functions\e[0m"
-    ls -1 ~/.config/zshrc/functions/
-    for arg in "$@"; do
-        if find $HOME/.config/zshrc/functions/ -name "$arg" | grep -q .; then
-            echo -e "\e[31m==============\e[0m$arg\e[31m===================\e[0m"
-            cat ~/.config/zshrc/functions/$arg
-            echo -e "\e[31m====================================\e[0m"
-        fi
-    done
-    echo -e "\e[31mWork functions\e[0m"
-    ls -1 ~/.config/zshrc/IGNORE_functions/
-    for arg in "$@"; do
-        if find $HOME/.config/zshrc/IGNORE_functions/ -name "$arg" | grep -q .; then
-            echo -e "\e[31m==============\e[0m$arg\e[31m===================\e[0m"
-            cat ~/.config/zshrc/IGNORE_functions/$arg
-            echo -e "\e[31m====================================\e[0m"
-        fi
+    local label dir
+    for label dir in "Universal functions" $HOME/.config/zshrc/functions \
+                     "Work functions" $HOME/.config/work/zshrc/functions; do
+        [[ -d $dir ]] || continue
+        echo -e "\e[31m$label\e[0m"
+        ls -1 $dir/
+        for arg in "$@"; do
+            if [[ -f $dir/$arg ]]; then
+                echo -e "\e[31m==============\e[0m$arg\e[31m===================\e[0m"
+                cat $dir/$arg
+                echo -e "\e[31m====================================\e[0m"
+            fi
+        done
     done
 }

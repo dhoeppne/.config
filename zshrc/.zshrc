@@ -121,17 +121,16 @@ alias lr='eza -F --colour=auto --oneline --icons=auto --recurse'
 alias lra='eza -F --colour=auto --oneline --icons=auto --all --recurse'
 alias grep='grep --color=auto'
 alias ghpc='gh pr checkout -f'
-alias ai='agentctl tui dev-mac'
 source $HOME/.config/zshrc/git_aliases   # alias g=git
 
 # ============================================================================
 # EAGER · personal autoloaded functions  (note, editrc, c, lsf, cbn, …)
 # Fork-free: basenames are globbed straight off disk (no `cd`/`echo` subshells).
-# Work-specific functions live in IGNORE_functions/ and are picked up if present.
+# Work functions live in the work repo (~/.config/work) and load only if present.
 # ============================================================================
 () {
   local d fns
-  for d in $HOME/.config/zshrc/functions $HOME/.config/zshrc/IGNORE_functions; do
+  for d in $HOME/.config/zshrc/functions $HOME/.config/work/zshrc/functions; do
     [[ -d $d ]] || continue
     fpath=($d $fpath)
     fns=($d/*(N:t))
@@ -257,9 +256,13 @@ _zshrc_housekeeping() {
     brew install zellij
   fi
 
-  # Source uncommitted local/work files last (credentials, work aliases): .IGNORE_*
+  # Source work files (work machines only), then uncommitted machine-local
+  # files (.IGNORE_*, e.g. personal tokens). (N): no error when nothing matches.
   local f
-  for f in $HOME/.config/zshrc/.IGNORE_*(N); do source $f; done
+  for f in $HOME/.config/work/secrets.zsh(N) $HOME/.config/work/zshrc/*.zsh(N) \
+           $HOME/.config/zshrc/.IGNORE_*(N); do
+    source $f
+  done
 
   # Prune fnm's stale multishell links (it never does), at most daily, detached:
   # a sweep of a large backlog takes ~1s. `(Nmh-24)` matches only if the stamp was
@@ -272,18 +275,22 @@ _zshrc_housekeeping() {
     ( fnm-prune -q ) &!
   fi
 
-  # Auto-update ~/.config from origin/main, at most hourly, in the background.
+  # Auto-update ~/.config (and ~/.config/work, if present) from origin/main,
+  # at most hourly, in the background.
   local stamp=/tmp/.config-last-check interval=3600
   if [[ -f $stamp ]]; then
     local last=$(stat -f %m "$stamp" 2>/dev/null || echo 0) now=$(date +%s)
     (( now - last < interval )) && { unset -f _zshrc_housekeeping; return; }
   fi
   (
-    cd ~/.config || return
-    git fetch --quiet origin main 2>/dev/null || return
     touch "$stamp"
-    [[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] && return
-    git pull --ff-only origin main --quiet && print '.config updated from origin/main'
+    local repo
+    for repo in ~/.config ~/.config/work; do
+      [[ -d $repo/.git ]] || continue
+      git -C $repo fetch --quiet origin main 2>/dev/null || continue
+      [[ "$(git -C $repo rev-parse HEAD)" == "$(git -C $repo rev-parse origin/main)" ]] && continue
+      git -C $repo pull --ff-only origin main --quiet && print "${repo/#$HOME/~} updated from origin/main"
+    done
   ) &!
   unset -f _zshrc_housekeeping
 }
