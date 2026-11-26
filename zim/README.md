@@ -19,7 +19,9 @@ file directly and uses it to defer everything else.
 Extra completion definitions for many commands and tools (added via `--fpath src`).
 
 #### `MichaelAquilina/zsh-you-should-use`
-Reminds you when an alias exists for a command you just typed in full.
+Reminds you when an alias exists for a command you just typed in full. `.zshrc` prints the
+reminder after the command output (`YSU_MESSAGE_POSITION=after`) and skips `g=git`
+(`YSU_IGNORED_ALIASES=(g)`).
 
 #### `fdellwing/zsh-bat`
 Integrates [bat](https://github.com/sharkdp/bat) as the pager / `man` colorizer.

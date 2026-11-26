@@ -124,6 +124,10 @@ alias ghpc='gh pr checkout -f'
 source $HOME/.config/zshrc/git_aliases   # alias g=git
 source $HOME/.config/zshrc/aliases.zsh   # written by mkalias. Loads last, so it wins.
 
+# zsh-you-should-use (deferred Zim module) reminds you when a typed command has an alias.
+YSU_MESSAGE_POSITION=after   # print after the output, so long output does not hide it
+YSU_IGNORED_ALIASES=(g)      # g=git would fire on every git command
+
 # ============================================================================
 # EAGER · personal autoloaded functions  (note, editrc, c, lsf, cbn, …)
 # Fork-free: basenames are globbed straight off disk (no `cd`/`echo` subshells).
