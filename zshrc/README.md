@@ -32,6 +32,8 @@ so it won't show up in that zprof report).
    `path_helper` and Homebrew, so `python3` respects `.python-version`. fnm's node still
    comes before the shims.
 1. **`git_aliases`** — Git command aliases (currently `g=git`), sourced eagerly.
+1. **`aliases.zsh`** — aliases written by `mkalias`, sourced eagerly after the other
+   aliases, so it wins on a name clash.
 1. **`functions/`** — custom functions (`note`, `editrc`, `c`, `lsf`, `cbn`,
    `compare2main`, `newz`), autoloaded eagerly so they're available immediately.
 1. **`~/.config/work/zshrc/functions/`** — work functions from the separate work repo,
@@ -58,6 +60,12 @@ so it won't show up in that zprof report).
   → [eza](https://github.com/eza-community/eza), `grep --color`, `ghpc='gh pr checkout -f'`.
   Work aliases live in the work repo.
 * Git: sourced from `git_aliases`.
+* `mkalias NAME` saves the previous command as an alias in `aliases.zsh`. The alias
+  works in the current shell at once. `CMD | mkalias NAME` also works, and `CMD` does
+  not run: on Enter, the `_mkalias_accept_line` widget rewrites the line to
+  `mkalias NAME 'CMD'` before zsh parses it. History records the rewritten line.
+  `mkalias NAME 'CMD'` takes the text.
+  `-w` writes to `~/.config/work/zshrc/aliases.zsh`. `-f` replaces an existing name.
 
 #### Functions
 * Custom functions from `functions/` and `~/.config/work/zshrc/functions/` are added to `fpath` and

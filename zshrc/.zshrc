@@ -122,6 +122,7 @@ alias lra='eza -F --colour=auto --oneline --icons=auto --all --recurse'
 alias grep='grep --color=auto'
 alias ghpc='gh pr checkout -f'
 source $HOME/.config/zshrc/git_aliases   # alias g=git
+source $HOME/.config/zshrc/aliases.zsh   # written by mkalias. Loads last, so it wins.
 
 # ============================================================================
 # EAGER · personal autoloaded functions  (note, editrc, c, lsf, cbn, …)
@@ -137,6 +138,25 @@ source $HOME/.config/zshrc/git_aliases   # alias g=git
     (( ${#fns} )) && autoload -Uz $fns
   done
 }
+
+# `CMD | mkalias NAME [flags]` typed at the prompt: on Enter, rewrite the line to
+# `mkalias NAME [flags] 'CMD'` before zsh parses it, so CMD does not run.
+# Deferred Zim modules (magic-enter, autosuggestions, highlighting) wrap this
+# widget later and call it, so it must call the builtin `.accept-line`.
+_mkalias_accept_line() {
+  emulate -L zsh
+  setopt extended_glob
+  local -a match mbegin mend
+  # match[1] = CMD, match[2] = the text after `mkalias`. The greedy `*` takes the
+  # last `| mkalias`. CMD must not end in `|` or a space, so `a || mkalias` does not match.
+  if [[ $BUFFER == (#b)[[:space:]]#(*[^|[:space:]])[[:space:]]#\|[[:space:]]#mkalias(|[[:space:]]*) ]]; then
+    local cmd=$match[1] args=${match[2]%%[[:space:]]#}
+    # No NAME: run bare `mkalias`, which prints usage, so CMD is not taken as NAME.
+    if [[ -n $args ]]; then BUFFER="mkalias$args ${(qq)cmd}"; else BUFFER=mkalias; fi
+  fi
+  zle .accept-line
+}
+zle -N accept-line _mkalias_accept_line
 
 # ============================================================================
 # EAGER · prompt, then the deferral tool

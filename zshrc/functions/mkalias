@@ -1,0 +1,77 @@
+# Save a command as a permanent alias. The alias also works in this shell at once.
+#
+# usage:
+#   mkalias NAME              alias the previous command
+#   CMD | mkalias NAME        alias CMD. At the prompt, _mkalias_accept_line in .zshrc
+#                             rewrites the line to `mkalias NAME 'CMD'`, so CMD does not run.
+#                             Without that hook, the text comes from history and CMD runs.
+#   mkalias NAME 'CMD'        alias CMD given as text
+# flags (any position):
+#   -w, --work    write to ~/.config/work/zshrc/aliases.zsh, not ~/.config/zshrc/aliases.zsh
+#   -f, --force   replace an alias with the same name, or hide a command with the same name
+function mkalias() {
+  emulate -L zsh
+  setopt extended_glob
+  zmodload -F zsh/parameter p:history 2>/dev/null
+
+  local usage="usage: [CMD |] mkalias NAME ['CMD'] [-w|--work] [-f|--force]"
+  local -a o_work o_force
+  zparseopts -D -E -F -- w=o_work -work=o_work f=o_force -force=o_force ||
+    { print -u2 -- $usage; return 2 }
+
+  local name=$1 cmd=$2 line
+  if [[ -z $name || $# -gt 2 ]]; then
+    print -u2 -- $usage
+    return 2
+  fi
+  if [[ $name != [[:alnum:]_][[:alnum:]_.+-]# ]]; then
+    print -u2 -- "mkalias: '$name' is not a valid alias name. Use letters, digits, and _ . + -"
+    return 2
+  fi
+
+  # No command text given: read it from history. The current line is already in history.
+  # The pipe branch is a fallback. The .zshrc hook normally rewrites the pipe form first.
+  if [[ -z $cmd ]]; then
+    line=${history[$HISTCMD]}
+    if [[ $line == *'|'[[:space:]]#mkalias([[:space:]]*|) ]]; then
+      cmd=${line%%[[:space:]]#\|[[:space:]]#mkalias([[:space:]]*|)}
+    else
+      # Newest event before this one. Keys can have gaps (HIST_IGNORE_ALL_DUPS).
+      local ev
+      for ev in ${(kOn)history}; do
+        (( ev < HISTCMD )) && { cmd=${history[$ev]}; break }
+      done
+    fi
+  fi
+  cmd=${${cmd##[[:space:]]#}%%[[:space:]]#}
+  if [[ -z $cmd || $cmd == mkalias([[:space:]]*|) ]]; then
+    print -u2 -- "mkalias: no command found. Give it as text: mkalias $name 'CMD'"
+    return 1
+  fi
+
+  if (( ! $#o_force )) && whence -w -- $name >/dev/null; then
+    print -u2 -- "mkalias: '$name' already exists (${$(whence -w -- $name)#*: }). Add -f to replace it."
+    return 1
+  fi
+
+  local file=$HOME/.config/zshrc/aliases.zsh
+  if (( $#o_work )); then
+    if [[ ! -d $HOME/.config/work/zshrc ]]; then
+      print -u2 -- "mkalias: ~/.config/work/zshrc does not exist. -w needs the work repo."
+      return 1
+    fi
+    file=$HOME/.config/work/zshrc/aliases.zsh
+  fi
+
+  if [[ ! -f $file ]]; then
+    print -r -- "# Aliases made with mkalias. Edit freely." >$file || return 1
+  elif (( $#o_force )); then
+    local -a lines=("${(@f)$(<$file)}")
+    print -rl -- "${(@)lines:#alias ${(b)name}=*}" >$file || return 1
+  fi
+  print -r -- "alias $name=${(qq)cmd}" >>$file || return 1
+
+  alias -- $name=$cmd
+  print -r -- "mkalias: $name = $cmd"
+  print -r -- "  Saved to ${file/#$HOME/~}. Works in this shell now. Run newz in other open shells."
+}
