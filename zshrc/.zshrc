@@ -122,7 +122,22 @@ alias lra='eza -F --colour=auto --oneline --icons=auto --all --recurse'
 alias grep='grep --color=auto'
 alias ghpc='gh pr checkout -f'
 source $HOME/.config/zshrc/git_aliases   # alias g=git
-source $HOME/.config/zshrc/aliases.zsh   # written by mkalias. Loads last, so it wins.
+
+# ============================================================================
+# EAGER · sourced files, in this order (a later file wins on a name clash):
+#   ~/.config/zshrc/*.zsh            personal (aliases.zsh is written by mkalias)
+#   ~/.config/work/secrets.zsh       work tokens (gitignored), before work files
+#   ~/.config/work/zshrc/*.zsh       work (work machines only)
+#   ~/.config/zshrc/.IGNORE_*        machine-local, uncommitted
+# Files in a deferred/ folder load after the first prompt (DEFERRED section).
+# What goes where: AGENTS.md in this folder. Top-level loop, not a function, so
+# `typeset` in a sourced file stays global. (N): no error when nothing matches.
+# ============================================================================
+for _zshrc_f in $HOME/.config/zshrc/*.zsh(N) $HOME/.config/work/secrets.zsh(N) \
+                $HOME/.config/work/zshrc/*.zsh(N) $HOME/.config/zshrc/.IGNORE_*(N); do
+  source $_zshrc_f
+done
+unset _zshrc_f
 
 # zsh-you-should-use (deferred Zim module) reminds you when a typed command has an alias.
 YSU_MESSAGE_POSITION=after   # print after the output, so long output does not hide it
@@ -226,99 +241,19 @@ source ${ZIM_HOME}/modules/zsh-defer/zsh-defer.plugin.zsh
 #    autosuggestions, history-substring-search, autopair, magic-enter, wd, bat…
 zsh-defer source ${ZIM_HOME}/init.zsh
 
-# 2) Config that needs those modules to already be loaded.
-_zshrc_after_zim() {
-  # history-substring-search: bind up/down (widgets exist only after the module).
-  zmodload -F zsh/terminfo +p:terminfo
-  local key
-  for key ('^[[A' '^P' ${terminfo[kcuu1]}) bindkey ${key} history-substring-search-up
-  for key ('^[[B' '^N' ${terminfo[kcud1]}) bindkey ${key} history-substring-search-down
+# 2) Every deferred/*.zsh file, personal then work, each in name order. Each file
+#    is its own zsh-defer task, so the line editor stays responsive between files.
+#    They run after Zim, so compdef, Zim widgets and zstyles are available.
+#    zsh-defer sources each file inside a function: use `typeset -g` for globals.
+for _zshrc_f in $HOME/.config/zshrc/deferred/*.zsh(N) $HOME/.config/work/zshrc/deferred/*.zsh(N); do
+  zsh-defer source $_zshrc_f
+done
+unset _zshrc_f
 
-  # fzf-tab / completion styling. Set after Zim's completion module so ours win.
-  zstyle ':completion:*:git-checkout:*' sort false
-  zstyle ':completion:*:descriptions' format '[%d]'
-  zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
-  zstyle ':completion:*' menu no
-  zstyle ':fzf-tab:complete:cd:*' fzf-preview 'eza -1 --color=always $realpath'
-  zstyle ':fzf-tab:*' fzf-flags --color=fg:1,fg+:2 --bind=tab:accept
-  zstyle ':fzf-tab:*' use-fzf-default-opts yes
-  zstyle ':fzf-tab:*' switch-group '<' '>'
-
-  # magic-enter: bare Enter runs git status (in a repo) or a dir listing.
-  zstyle ':zshzoo:magic-enter' command 'ls -lha .'
-  zstyle ':zshzoo:magic-enter' git-command 'g status -u .'
-
-  # Lazy pyenv (`lazyload` comes from the qoomon/zsh-lazyload Zim module):
-  # `pyenv init` runs only on first actual use.
-  command -v lazyload >/dev/null && lazyload pyenv -- 'eval "$(pyenv init -)"'
-
-  # bun completions, if bun is installed.
-  [[ -s "$BUN_INSTALL/_bun" ]] && source "$BUN_INSTALL/_bun"
-
-  unset -f _zshrc_after_zim
-}
-zsh-defer _zshrc_after_zim
-
-# 3) fzf key bindings & completion (run the subprocess lazily, not at parse time).
-zsh-defer -c 'source <(fzf --zsh)'
-
-# 3b) zoxide: frecency-based `cd`. `--cmd cd` enhances `cd` itself (normal `cd path`
-#     still works; frecency kicks in otherwise, `cdi` opens an fzf picker) so the
-#     `z` alias stays pointed at zellij.
-zsh-defer -c 'eval "$(zoxide init zsh --cmd cd)"'
-
-# 4) fnm (a faster nvm) is NOT deferred. It runs eagerly in two places:
-#    ~/.zprofile for login shells, and the EAGER PATH section above for
-#    interactive non-login shells. `_FNM_ENV_LOADED` keeps it to one run per
-#    shell. zsh-defer only fires on ZLE idle, which never happens for `zsh -c`.
-
-# 5) Startup-only housekeeping.
-_zshrc_housekeeping() {
-  # Install zellij on a machine that doesn't have it yet.
-  if ! command -v zellij >/dev/null; then
-    print 'zellij is not installed. Installing…'
-    brew install zellij
-  fi
-
-  # Source work files (work machines only), then uncommitted machine-local
-  # files (.IGNORE_*, e.g. personal tokens). (N): no error when nothing matches.
-  local f
-  for f in $HOME/.config/work/secrets.zsh(N) $HOME/.config/work/zshrc/*.zsh(N) \
-           $HOME/.config/zshrc/.IGNORE_*(N); do
-    source $f
-  done
-
-  # Prune fnm's stale multishell links (it never does), at most daily, detached:
-  # a sweep of a large backlog takes ~1s. `(Nmh-24)` matches only if the stamp was
-  # touched within 24h, so the common case costs no forks. Must stay above the
-  # early return below.
-  local fnm_stamp=/tmp/.fnm-prune-last-run
-  local -a fnm_fresh=( $fnm_stamp(Nmh-24) )
-  if (( ! $#fnm_fresh )); then
-    touch "$fnm_stamp"
-    ( fnm-prune -q ) &!
-  fi
-
-  # Auto-update ~/.config (and ~/.config/work, if present) from origin/main,
-  # at most hourly, in the background.
-  local stamp=/tmp/.config-last-check interval=3600
-  if [[ -f $stamp ]]; then
-    local last=$(stat -f %m "$stamp" 2>/dev/null || echo 0) now=$(date +%s)
-    (( now - last < interval )) && { unset -f _zshrc_housekeeping; return; }
-  fi
-  (
-    touch "$stamp"
-    local repo
-    for repo in ~/.config ~/.config/work; do
-      [[ -d $repo/.git ]] || continue
-      git -C $repo fetch --quiet origin main 2>/dev/null || continue
-      [[ "$(git -C $repo rev-parse HEAD)" == "$(git -C $repo rev-parse origin/main)" ]] && continue
-      git -C $repo pull --ff-only origin main --quiet && print "${repo/#$HOME/~} updated from origin/main"
-    done
-  ) &!
-  unset -f _zshrc_housekeeping
-}
-zsh-defer _zshrc_housekeeping
+# fnm (a faster nvm) is NOT deferred. It runs eagerly in two places:
+# ~/.zprofile for login shells, and the EAGER PATH section above for
+# interactive non-login shells. `_FNM_ENV_LOADED` keeps it to one run per
+# shell. zsh-defer only fires on ZLE idle, which never happens for `zsh -c`.
 
 # ============================================================================
 # Profiling output  (true end of file)

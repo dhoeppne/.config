@@ -13,9 +13,12 @@ immediately:
 - **Deferred** — everything heavy is queued with [`zsh-defer`](https://github.com/romkatv/zsh-defer)
   and runs once the line editor goes idle (right after the first prompt). This includes
   the whole Zim module set (completion/`compinit`, fzf-tab, syntax highlighting,
-  autosuggestions, history-substring-search, autopair, magic-enter, wd, bat), plus the
-  `fzf` key bindings, `zoxide`, lazy `pyenv`, the zellij check, and the hourly
-  `~/.config` auto-pull. `fnm` is not deferred (see below).
+  autosuggestions, history-substring-search, autopair, magic-enter, wd, bat), then every
+  file in `deferred/` (personal, then work): Zim-dependent config, `fzf` key bindings,
+  `zoxide`, lazy `pyenv`, the zellij check, and the hourly `~/.config` auto-pull.
+  `fnm` is not deferred (see below).
+
+Which phase new code belongs in, and the full load order: [AGENTS.md](AGENTS.md).
 
 Trade-off: for the brief moment the deferred queue is draining, tab-completion / syntax
 highlighting / autosuggestions aren't active yet. In practice the queue drains faster than you can type a full command. To profile only the
@@ -32,15 +35,21 @@ so it won't show up in that zprof report).
    `path_helper` and Homebrew, so `python3` respects `.python-version`. fnm's node still
    comes before the shims.
 1. **`git_aliases`** — Git command aliases (currently `g=git`), sourced eagerly.
-1. **`aliases.zsh`** — aliases written by `mkalias`, sourced eagerly after the other
-   aliases, so it wins on a name clash.
+1. **`*.zsh`** — sourced eagerly, in name order. `aliases.zsh` holds aliases written by
+   `mkalias`. It loads after the inline aliases, so it wins on a name clash.
+1. **`deferred/*.zsh`** — sourced after the first prompt, after Zim, one `zsh-defer`
+   task per file: `after-zim.zsh`, `fzf.zsh`, `housekeeping.zsh`, `zoxide.zsh`.
+1. **`AGENTS.md`** (and `CLAUDE.md`, which imports it) — rules for coding assistants:
+   which phase new code belongs in, where each kind of file goes, and the load order.
 1. **`functions/`** — custom functions (`note`, `editrc`, `c`, `lsf`, `cbn`,
    `compare2main`, `newz`), autoloaded eagerly so they're available immediately.
 1. **`~/.config/work/zshrc/functions/`** — work functions from the separate work repo,
    autoloaded the same way if present.
 1. **`~/.config/work/secrets.zsh`, `~/.config/work/zshrc/*.zsh`, then `.IGNORE_*`** — work
-   secrets and aliases (work machines only), then uncommitted machine-local files. Sourced
-   in the deferred phase. Each file is skipped when it does not exist.
+   secrets, exports and aliases (work machines only), then uncommitted machine-local files.
+   Sourced eagerly, after the personal `*.zsh` files. `~/.config/work/zshrc/deferred/*.zsh`
+   loads in the deferred phase, after the personal `deferred/` files. Each file is skipped
+   when it does not exist.
 
 ## What the `.zshrc` sets up
 
