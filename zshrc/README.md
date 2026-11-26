@@ -66,6 +66,9 @@ so it won't show up in that zprof report).
   `mkalias NAME 'CMD'` before zsh parses it. History records the rewritten line.
   `mkalias NAME 'CMD'` takes the text.
   `-w` writes to `~/.config/work/zshrc/aliases.zsh`. `-f` replaces an existing name.
+  `--func` writes `functions/NAME` (body `CMD "$@"`) instead of an alias line. Use it
+  when arguments must go in the middle or the quoting is awkward. Functions get no
+  you-should-use reminders and no tab completion.
 
 #### Functions
 * Custom functions from `functions/` and `~/.config/work/zshrc/functions/` are added to `fpath` and

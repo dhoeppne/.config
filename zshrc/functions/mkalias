@@ -1,22 +1,26 @@
-# Save a command as a permanent alias. The alias also works in this shell at once.
+# Save a command as a permanent alias or function. It also works in this shell at once.
 #
 # usage:
-#   mkalias NAME              alias the previous command
-#   CMD | mkalias NAME        alias CMD. At the prompt, _mkalias_accept_line in .zshrc
+#   mkalias NAME              save the previous command
+#   CMD | mkalias NAME        save CMD. At the prompt, _mkalias_accept_line in .zshrc
 #                             rewrites the line to `mkalias NAME 'CMD'`, so CMD does not run.
 #                             Without that hook, the text comes from history and CMD runs.
-#   mkalias NAME 'CMD'        alias CMD given as text
+#   mkalias NAME 'CMD'        save CMD given as text
 # flags (any position):
-#   -w, --work    write to ~/.config/work/zshrc/aliases.zsh, not ~/.config/zshrc/aliases.zsh
-#   -f, --force   replace an alias with the same name, or hide a command with the same name
+#   -w, --work    save in ~/.config/work/zshrc, not ~/.config/zshrc
+#   -f, --force   replace an alias or function with the same name, or hide a command
+#   --func        save a function file in functions/, not an alias line in aliases.zsh.
+#                 The body is `CMD "$@"`: arguments go at the end, the same as an alias.
+#                 Edit the file to put $1 somewhere else.
 function mkalias() {
   emulate -L zsh
   setopt extended_glob
-  zmodload -F zsh/parameter p:history 2>/dev/null
+  zmodload -F zsh/parameter p:history p:functions 2>/dev/null
 
-  local usage="usage: [CMD |] mkalias NAME ['CMD'] [-w|--work] [-f|--force]"
-  local -a o_work o_force
-  zparseopts -D -E -F -- w=o_work -work=o_work f=o_force -force=o_force ||
+  local usage="usage: [CMD |] mkalias NAME ['CMD'] [-w|--work] [-f|--force] [--func]"
+  local func_header="# Made with mkalias --func. Edit freely."
+  local -a o_work o_force o_func
+  zparseopts -D -E -F -- w=o_work -work=o_work f=o_force -force=o_force -func=o_func ||
     { print -u2 -- $usage; return 2 }
 
   local name=$1 cmd=$2 line
@@ -25,7 +29,7 @@ function mkalias() {
     return 2
   fi
   if [[ $name != [[:alnum:]_][[:alnum:]_.+-]# ]]; then
-    print -u2 -- "mkalias: '$name' is not a valid alias name. Use letters, digits, and _ . + -"
+    print -u2 -- "mkalias: '$name' is not a valid name. Use letters, digits, and _ . + -"
     return 2
   fi
 
@@ -54,24 +58,56 @@ function mkalias() {
     return 1
   fi
 
-  local file=$HOME/.config/zshrc/aliases.zsh
+  local root=$HOME/.config/zshrc
   if (( $#o_work )); then
-    if [[ ! -d $HOME/.config/work/zshrc ]]; then
+    root=$HOME/.config/work/zshrc
+    if [[ ! -d $root ]]; then
       print -u2 -- "mkalias: ~/.config/work/zshrc does not exist. -w needs the work repo."
       return 1
     fi
-    file=$HOME/.config/work/zshrc/aliases.zsh
   fi
+  local afile=$root/aliases.zsh ffile=$root/functions/$name saved
 
-  if [[ ! -f $file ]]; then
-    print -r -- "# Aliases made with mkalias. Edit freely." >$file || return 1
-  elif (( $#o_force )); then
-    local -a lines=("${(@f)$(<$file)}")
-    print -rl -- "${(@)lines:#alias ${(b)name}=*}" >$file || return 1
+  # Remove the alias line for NAME from aliases.zsh (used by -f).
+  _mkalias_drop_alias() {
+    [[ -f $afile ]] || return 0
+    local -a lines=("${(@f)$(<$afile)}")
+    print -rl -- "${(@)lines:#alias ${(b)name}=*}" >$afile
+  }
+
+  if (( $#o_func )); then
+    # Check the syntax first (zsh -n parses only): an error stops before any file changes.
+    if ! print -rl -- "function $name() {" "  $cmd \"\$@\"" "}" | zsh -fn 2>/dev/null; then
+      print -u2 -- "mkalias: '$cmd' is not valid zsh. Nothing saved."
+      return 1
+    fi
+    functions[$name]="$cmd \"\$@\""
+    (( $#o_force )) && { _mkalias_drop_alias || return 1 }
+    unalias -- $name 2>/dev/null
+    mkdir -p ${ffile:h} || return 1
+    print -rl -- "$func_header" "" "function $name() {" "  $cmd \"\$@\"" "}" >| $ffile || return 1
+    saved=$ffile
+  else
+    if [[ ! -f $afile ]]; then
+      print -r -- "# Aliases made with mkalias. Edit freely." >$afile || return 1
+    elif (( $#o_force )); then
+      _mkalias_drop_alias || return 1
+    fi
+    print -r -- "alias $name=${(qq)cmd}" >>$afile || return 1
+    alias -- $name=$cmd
+    saved=$afile
+    # An alias hides a function with the same name. Remove the old file if mkalias made it.
+    if [[ -f $ffile ]]; then
+      local first; read -r first <$ffile
+      if [[ $first == $func_header ]]; then
+        rm -f -- $ffile && unfunction -- $name 2>/dev/null
+      else
+        print -u2 -- "mkalias: ${ffile/#$HOME/~} still exists. The new alias hides it."
+      fi
+    fi
   fi
-  print -r -- "alias $name=${(qq)cmd}" >>$file || return 1
+  unfunction _mkalias_drop_alias
 
-  alias -- $name=$cmd
-  print -r -- "mkalias: $name = $cmd"
-  print -r -- "  Saved to ${file/#$HOME/~}. Works in this shell now. Run newz in other open shells."
+  print -r -- "mkalias: $name = $cmd${o_func:+ \"\$@\"}${o_func:+ (function)}"
+  print -r -- "  Saved to ${saved/#$HOME/~}. Works in this shell now. Run newz in other open shells."
 }
