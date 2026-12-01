@@ -27,6 +27,7 @@ workday-sandbox
 prq/config.toml
 uv/
 wds
+browser-harness/
 
 # Work overlay: a separate private repo on GHE, cloned here on work machines only.
 /work/
